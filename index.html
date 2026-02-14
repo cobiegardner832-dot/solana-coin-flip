@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coin Flip and Send SOL</title>
+
+<script src="https://unpkg.com/@solana/web3.js@latest/lib/index.iife.js"></script>
+
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #007f5f, #00b894);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    color: white;
+  }
+  .container {
+    background: rgba(0, 47, 52, 0.9);
+    padding: 40px;
+    border-radius: 20px;
+    width: 450px;
+    text-align: center;
+    box-shadow: 0 0 20px rgba(0,255,180,0.5);
+  }
+  button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 15px;
+    border-radius: 10px;
+    border: none;
+    font-weight: bold;
+    cursor: pointer;
+    background: #00332f;
+    color: #00ffc3;
+  }
+  button:hover {
+    background: #004d45;
+  }
+  input {
+    width: 100%;
+    padding: 10px;
+    margin-top: 15px;
+    border-radius: 8px;
+    border: none;
+  }
+  #status, #result {
+    margin-top: 15px;
+    font-weight: bold;
+    min-height: 24px;
+  }
+  .result-message {
+    font-size: 1.5rem;
+    color: #7cffb2;
+  }
+  .coin-buttons {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 20px;
+  }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>Coin Flip Game & Send SOL</h2>
+
+  <button onclick="connectWallet()">Connect Phantom</button>
+
+  <div class="coin-buttons">
+    <button onclick="flipCoin('heads')">Heads</button>
+    <button onclick="flipCoin('tails')">Tails</button>
+  </div>
+
+  <div id="result"></div>
+
+  <h3>Donate SOL</h3>
+  <input type="number" id="amount" placeholder="Enter SOL amount" step="0.01" />
+
+  <button onclick="sendSOL()">Send Payment</button>
+
+  <div id="status"></div>
+</div>
+
+<script>
+const recipientAddress = "C7A4MBN2GLZcr5GMz8orfNnyaDeyr5ETftwXiUonhHQo";
+let provider = null;
+
+function getProvider() {
+  if ("solana" in window) {
+    const provider = window.solana;
+    if (provider.isPhantom) {
+      return provider;
+    }
+  }
+  window.open("https://phantom.app/", "_blank");
+}
+
+async function connectWallet() {
+  provider = getProvider();
+  try {
+    await provider.connect();
+    document.getElementById("status").innerText = "Wallet Connected: " + provider.publicKey.toString();
+  } catch (err) {
+    document.getElementById("status").innerText = "Connection failed.";
+  }
+}
+
+async function sendSOL() {
+  if (!provider) {
+    document.getElementById("status").innerText = "Connect wallet first.";
+    return;
+  }
+
+  const amount = parseFloat(document.getElementById("amount").value);
+  if (!amount || amount <= 0) {
+    document.getElementById("status").innerText = "Enter valid amount.";
+    return;
+  }
+
+  const connection = new solanaWeb3.Connection(
+    solanaWeb3.clusterApiUrl("mainnet-beta"),
+    "confirmed"
+  );
+
+  const transaction = new solanaWeb3.Transaction().add(
+    solanaWeb3.SystemProgram.transfer({
+      fromPubkey: provider.publicKey,
+      toPubkey: new solanaWeb3.PublicKey(recipientAddress),
+      lamports: amount * solanaWeb3.LAMPORTS_PER_SOL,
+    })
+  );
+
+  transaction.feePayer = provider.publicKey;
+  let blockhashObj = await connection.getLatestBlockhash();
+  transaction.recentBlockhash = blockhashObj.blockhash;
+
+  try {
+    const signed = await provider.signTransaction(transaction);
+    const signature = await connection.sendRawTransaction(signed.serialize());
+
+    document.getElementById("status").innerText = "Processing transaction...";
+
+    await connection.confirmTransaction(signature);
+
+    document.getElementById("status").innerText = "✅ Payment Successful!";
+  } catch (err) {
+    document.getElementById("status").innerText = "Transaction failed or cancelled.";
+  }
+}
+
+// Coin flip game
+function flipCoin(choice) {
+  const flipResult = Math.random() < 0.5 ? "heads" : "tails";
+  const resultMessage = flipResult === choice
+    ? `<span class="result-message">You Win! It's ${flipResult}!</span>`
+    : `<span class="result-message">You Lose! It's ${flipResult}!</span>`;
+  
+  document.getElementById("result").innerHTML = resultMessage;
+}
+</script>
+
+</body>
+</html>
